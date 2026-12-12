@@ -25,6 +25,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.w3c.dom.Element;
 
@@ -118,37 +120,13 @@ public class ExcludeArtifactRefactoringTest {
   }
 
   /*
-   * A pom without a parent and a valid exclusion
+   * A pom with a single valid exclusion: without a parent, without a parent but with inconsistent whitespace
+   * formatting, and with a remote parent
    */
-  @Test
-  public void testSingleArtifactNoParent() throws Exception {
-    IProject project = importProjects(EXCLUDE_PATH, new String[] {"noParent/pom.xml"}, new ResolverConfiguration())[0];
-    waitForJobsToComplete();
-
-    new FindEditorRunnable(project.getFile("pom.xml")).open();
-    ExcludeArtifactRefactoring refactoring = createRefactoring(project.getFile("pom.xml"), new ArtifactKey[] {VALID});
-    RefactoringStatus status = refactoring.checkInitialConditions(monitor);
-    assertTrue(status.isOK(), "Expected OK status from checkInitialConditions: " + status.toString());
-
-    status = refactoring.checkFinalConditions(monitor);
-    assertTrue(status.isOK(), "Expected OK status from checkFinalConditions: " + status.toString());
-
-    Change change = refactoring.createChange(monitor);
-    assertTrue(change.isEnabled());
-
-    assertTrue(isAffected(project.getFile("pom.xml"), change), "Expected change to affect pom.xml");
-    Change undo = change.perform(monitor);
-    assertNotNull(undo, "Undo Operation");
-
-    assertTrue(hasExclusionSet(editor, ROOT, VALID), "pom has exclusion set");
-  }
-
-  /*
-   * A pom without a parent and a valid exclusion, but with inconsistent whitespace formatting
-   */
-  @Test
-  public void testSingleArtifactNoParentBadFormat() throws Exception {
-    IProject project = importProjects(EXCLUDE_PATH, new String[] {"noParentBadFormat/pom.xml"},
+  @ParameterizedTest
+  @ValueSource(strings = {"noParent", "noParentBadFormat", "hasRemoteParent"})
+  public void testSingleArtifact(String projectFolder) throws Exception {
+    IProject project = importProjects(EXCLUDE_PATH, new String[] {projectFolder + "/pom.xml"},
         new ResolverConfiguration())[0];
     waitForJobsToComplete();
 
@@ -225,33 +203,6 @@ public class ExcludeArtifactRefactoringTest {
     assertNotNull(undo, "Undo Operation");
 
     assertTrue(hasExclusionSet(getProject(projects, "workspaceParentWithDependencyModule"), ROOT, VALID), "pom has exclusion set");
-  }
-
-  /*
-   * A pom with a remote parent and a valid exclude
-   */
-  @Test
-  public void testSingleArtifactKeyRemoteParent() throws Exception {
-    IProject project = importProjects(EXCLUDE_PATH, new String[] {"hasRemoteParent/pom.xml"},
-        new ResolverConfiguration())[0];
-    waitForJobsToComplete();
-
-    new FindEditorRunnable(project.getFile("pom.xml")).open();
-    ExcludeArtifactRefactoring refactoring = createRefactoring(project.getFile("pom.xml"), new ArtifactKey[] {VALID});
-    RefactoringStatus status = refactoring.checkInitialConditions(monitor);
-    assertTrue(status.isOK(), "Expected OK status from checkInitialConditions: " + status.toString());
-
-    status = refactoring.checkFinalConditions(monitor);
-    assertTrue(status.isOK(), "Expected OK status from checkFinalConditions: " + status.toString());
-
-    Change change = refactoring.createChange(monitor);
-    assertTrue(change.isEnabled());
-
-    assertTrue(isAffected(project.getFile("pom.xml"), change), "Expected change to affect local pom.xml");
-    Change undo = change.perform(monitor);
-    assertNotNull(undo, "Undo Operation");
-
-    assertTrue(hasExclusionSet(editor, ROOT, VALID), "pom has exclusion set");
   }
 
   /*

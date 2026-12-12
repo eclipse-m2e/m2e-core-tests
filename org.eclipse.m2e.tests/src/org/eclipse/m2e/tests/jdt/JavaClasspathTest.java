@@ -40,6 +40,8 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IWorkspace;
@@ -320,23 +322,10 @@ public class JavaClasspathTest {
     assertContainersHaveAccessRules(JavaCore.create(project));
   }
 
-  @Test
-  public void test518218_configureMethodParametersGenerationWithParameters() throws Exception {
-    testMethodParametersGeneration("projects/518218/parameters/pom.xml");
-  }
-
-  @Test
-  public void test518218_configureMethodParametersGenerationWithCompilerArgs() throws Exception {
-    testMethodParametersGeneration("projects/518218/compilerArgs/pom.xml");
-  }
-
-  @Test
-  public void test518218_configureMethodParametersGenerationWithCompilerArgument() throws Exception {
-    testMethodParametersGeneration("projects/518218/compilerArgument/pom.xml");
-  }
-
-  private void testMethodParametersGeneration(String projectPath) throws Exception {
-    IProject project = importProject(projectPath);
+  @ParameterizedTest
+  @ValueSource(strings = {"parameters", "compilerArgs", "compilerArgument"})
+  public void test518218_configureMethodParametersGeneration(String configuration) throws Exception {
+    IProject project = importProject("projects/518218/" + configuration + "/pom.xml");
     IJavaProject javaProject = JavaCore.create(project);
     assertEquals(JavaCore.GENERATE, javaProject.getOption(JavaCore.COMPILER_CODEGEN_METHOD_PARAMETERS_ATTR, false));
   }

@@ -10,6 +10,8 @@ import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
@@ -44,34 +46,18 @@ public class MavenDiscoveryInstallOperationTest extends AbstractDiscoveryTest {
     updateMavenCatalog();
   }
 
-  @Test
-  public void testMatchNoVersion() throws Exception {
+  @ParameterizedTest
+  @CsvSource({ //
+      "iu.with.no.version, 2.0.0.201102231450", //
+      "iu.with.highest.version, 2.0.0.201102231450", //
+      "iu.with.lowest.version, 1.0.0.201102231450"})
+  public void testMatchVersion(String catalogItem, String expectedVersion) throws Exception {
     MavenDiscoveryInstallOperation operation = new MavenDiscoveryInstallOperation(
-        Collections.singletonList(getCatalogItem("iu.with.no.version")), null, false, true, null);
+        Collections.singletonList(getCatalogItem(catalogItem)), null, false, true, null);
     IInstallableUnit[] ius = operation.computeInstallableUnits(monitor);
     assertEquals(1, ius.length, "# IUs");
     assertEquals("test.iu", ius[0].getId(), "IU id");
-    assertEquals(Version.parseVersion("2.0.0.201102231450"), ius[0].getVersion(), "IU version");
-  }
-
-  @Test
-  public void testMatchHighestVersion() throws Exception {
-    MavenDiscoveryInstallOperation operation = new MavenDiscoveryInstallOperation(
-        Collections.singletonList(getCatalogItem("iu.with.highest.version")), null, false, true, null);
-    IInstallableUnit[] ius = operation.computeInstallableUnits(monitor);
-    assertEquals(1, ius.length, "# IUs");
-    assertEquals("test.iu", ius[0].getId(), "IU id");
-    assertEquals(Version.parseVersion("2.0.0.201102231450"), ius[0].getVersion(), "IU version");
-  }
-
-  @Test
-  public void testMatchLowestVersion() throws Exception {
-    MavenDiscoveryInstallOperation operation = new MavenDiscoveryInstallOperation(
-        Collections.singletonList(getCatalogItem("iu.with.lowest.version")), null, false, true, null);
-    IInstallableUnit[] ius = operation.computeInstallableUnits(monitor);
-    assertEquals(1, ius.length, "# IUs");
-    assertEquals("test.iu", ius[0].getId(), "IU id");
-    assertEquals(Version.parseVersion("1.0.0.201102231450"), ius[0].getVersion(), "IU version");
+    assertEquals(Version.parseVersion(expectedVersion), ius[0].getVersion(), "IU version");
   }
 
   @Test
