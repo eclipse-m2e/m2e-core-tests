@@ -29,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +57,7 @@ import org.eclipse.jdt.launching.JavaRuntime;
 import org.eclipse.jdt.launching.environments.IExecutionEnvironment;
 
 import org.eclipse.m2e.core.MavenPlugin;
+import org.eclipse.m2e.core.embedder.IMaven;
 import org.eclipse.m2e.core.project.ResolverConfiguration;
 import org.eclipse.m2e.jdt.IClasspathDescriptor;
 import org.eclipse.m2e.jdt.IClasspathEntryDescriptor;
@@ -212,6 +215,7 @@ public class JavaClasspathTest {
 
   @Test
   public void test394042_ClasspathEntry4() throws Exception {
+    installJUnitInLocalRepository();
     IProject project = importProject("projects/394042_ClasspathEntry4/pom.xml");
     assertNoErrors(project);
     String junitJar = "M2_REPO/junit/junit/4.13.1/junit-4.13.1.jar";
@@ -257,6 +261,7 @@ public class JavaClasspathTest {
 
   @Test
   public void test388541_KeepClasspathAttributes() throws Exception {
+    installJUnitInLocalRepository();
     IProject project = importProject("projects/388541/pom.xml");
     assertNoErrors(project);
     String srcMain = "/388541/src/main/java";
@@ -578,5 +583,21 @@ public class JavaClasspathTest {
       double compB = Double.valueOf(b.getComplianceOptions().get(JavaCore.COMPILER_COMPLIANCE));
       return (int) (compB - compA);
     }).findFirst().orElse(null);
+  }
+
+  /**
+   * The .classpath of the test project references junit through the M2_REPO variable, so the jar has to be in the
+   * local repository itself. Resolving it can find it in the read-only fallback repository (maven.repo.local.tail)
+   * instead, which leaves the local repository without it.
+   */
+  private static void installJUnitInLocalRepository() throws Exception {
+    IMaven maven = MavenPlugin.getMaven();
+    var artifact = maven.resolve("junit", "junit", "4.13.1", "jar", null, maven.getArtifactRepositories(), monitor);
+    Path target = Path.of(maven.getLocalRepositoryPath(),
+        maven.getArtifactPath(maven.getLocalRepository(), "junit", "junit", "4.13.1", "jar", null));
+    if(!Files.exists(target)) {
+      Files.createDirectories(target.getParent());
+      Files.copy(artifact.getFile().toPath(), target);
+    }
   }
 }
