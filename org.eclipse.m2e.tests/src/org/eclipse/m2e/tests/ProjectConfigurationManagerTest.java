@@ -37,12 +37,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import org.eclipse.core.externaltools.internal.model.BuilderCoreUtils;
 import org.eclipse.core.externaltools.internal.model.ExternalToolBuilder;
@@ -185,26 +187,22 @@ public class ProjectConfigurationManagerTest {
   }
 
   @Test
-  public void testResolutionOfArchetypeFromRepository() throws Exception {
+  public void testResolutionOfArchetypeFromRepository(@TempDir Path tempDir) throws Exception {
     File templateSettings = new File("settings_archetype_repo.xml").getCanonicalFile().getAbsoluteFile();
     String interpolated = Files.readString(templateSettings.toPath()).replace("${repoUrl}",
         new File("repositories/testrepo").getAbsoluteFile().toURI().toASCIIString());
-    File tempFile = File.createTempFile("settings", ".xml");
-    try {
-      Files.writeString(tempFile.toPath(), interpolated);
-      mavenConfiguration.setUserSettingsFile(tempFile.getAbsolutePath());
-      Archetype archetype = new Archetype();
-      archetype.setGroupId("org.eclipse.m2e.its");
-      archetype.setArtifactId("mngeclipse-2110");
-      archetype.setVersion("1.0");
-      Collection<IProject> projects = createProjectsFromArchetype("mngeclipse-2110", new MavenArchetype(archetype),
-          null);
-      assertEquals(1, projects.size());
-      IProject project = projects.iterator().next();
-      assertTrue(project.isAccessible());
-    } finally {
-      tempFile.delete();
-    }
+    Path settings = tempDir.resolve("settings.xml");
+    Files.writeString(settings, interpolated);
+    mavenConfiguration.setUserSettingsFile(settings.toString());
+    Archetype archetype = new Archetype();
+    archetype.setGroupId("org.eclipse.m2e.its");
+    archetype.setArtifactId("mngeclipse-2110");
+    archetype.setVersion("1.0");
+    Collection<IProject> projects = createProjectsFromArchetype("mngeclipse-2110", new MavenArchetype(archetype),
+        null);
+    assertEquals(1, projects.size());
+    IProject project = projects.iterator().next();
+    assertTrue(project.isAccessible());
   }
 
   @Test

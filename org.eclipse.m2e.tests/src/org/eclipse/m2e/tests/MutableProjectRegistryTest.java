@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
@@ -188,7 +189,7 @@ public class MutableProjectRegistryTest {
   }
 
   @Test
-  public void testDetectNoLongerExistingProjectsInWorkspaceState() throws Exception {
+  public void testDetectNoLongerExistingProjectsInWorkspaceState(@TempDir File tmpDir) throws Exception {
     ProjectRegistry state = new ProjectRegistry();
     MutableProjectRegistry delta = new MutableProjectRegistry(state);
 
@@ -197,9 +198,6 @@ public class MutableProjectRegistryTest {
     delta.setProject(pom, newProjectFacade(pom));
     state.apply(delta);
 
-    File tmpDir = File.createTempFile("m2e-testDetectNoLongerExistingProjectsInWorkspaceState", "dir");
-    tmpDir.delete();
-    tmpDir.mkdir();
     ProjectRegistryReader reader = new ProjectRegistryReader();
     reader.setStateLocation(tmpDir);
     reader.writeWorkspaceState(state);
@@ -208,9 +206,6 @@ public class MutableProjectRegistryTest {
 
     state = reader.readWorkspaceState(null);
     assertFalse(state.isValid());
-
-    new File(tmpDir, WORKSPACE_STATE_SER).delete();
-    tmpDir.delete();
   }
 
   @Test
@@ -224,7 +219,7 @@ public class MutableProjectRegistryTest {
   }
 
   @Test
-  public void testForeignClassesInSerializedProjectRegistry() throws Exception {
+  public void testForeignClassesInSerializedProjectRegistry(@TempDir File tmpDir) throws Exception {
     ProjectRegistry state = new ProjectRegistry();
     MutableProjectRegistry delta = new MutableProjectRegistry(state);
 
@@ -236,18 +231,12 @@ public class MutableProjectRegistryTest {
     delta.setCapabilities(pom, capabilities);
     state.apply(delta);
 
-    File tmpDir = File.createTempFile("m2e-testForeignClassesInSerializedProjectRegistry", "dir");
-    tmpDir.delete();
-    tmpDir.mkdir();
     ProjectRegistryReader reader = new ProjectRegistryReader();
     reader.setStateLocation(tmpDir);
     reader.writeWorkspaceState(state);
 
     state = reader.readWorkspaceState(null);
     assertTrue(state.isValid());
-
-    new File(tmpDir, WORKSPACE_STATE_SER).delete();
-    tmpDir.delete();
   }
 
   private MavenProjectFacade newProjectFacade(IFile pom) throws Exception {

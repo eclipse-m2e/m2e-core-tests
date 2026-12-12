@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.Collections;
 
-import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -25,13 +25,13 @@ import org.eclipse.m2e.tests.common.HttpServer;
 
 public class MavenDiscoveryInstallOperationTest extends AbstractDiscoveryTest {
 
-  private static HttpServer httpServer;
+  @AutoClose("stop")
+  private static final HttpServer httpServer = new HttpServer();
 
   private static final IProgressMonitor monitor = new NullProgressMonitor();
 
   @BeforeAll
   public static void prep() throws Exception {
-    httpServer = new HttpServer();
     httpServer.addResources("/", "resources/p2discoveryRepo");
     httpServer.setHttpPort(10123);
     httpServer.start();
@@ -42,13 +42,6 @@ public class MavenDiscoveryInstallOperationTest extends AbstractDiscoveryTest {
   public void setUp() throws Exception {
     super.setUp();
     updateMavenCatalog();
-  }
-
-  @AfterAll
-  public static void tear() throws Exception {
-      if(httpServer != null) {
-        httpServer.stop();
-      }
   }
 
   @Test

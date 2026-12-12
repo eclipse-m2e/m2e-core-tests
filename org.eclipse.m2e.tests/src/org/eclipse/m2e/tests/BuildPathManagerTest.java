@@ -50,6 +50,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import org.eclipse.core.resources.ICommand;
 import org.eclipse.core.resources.IProject;
@@ -1017,10 +1018,7 @@ public class BuildPathManagerTest {
   }
 
   @Test
-  public void testSimpleProjectInExternalLocation() throws CoreException, IOException {
-    File tmp = File.createTempFile("m2eclipse", "test");
-    tmp.delete(); //deleting a tmp file so we can use the name for a folder
-
+  public void testSimpleProjectInExternalLocation(@TempDir File tmp) throws CoreException, IOException {
     final String projectName1 = "external-simple-project-1";
     createSimpleProject(projectName1, IPath.fromOSString(tmp.getAbsolutePath()).append(projectName1));
 
@@ -1033,8 +1031,6 @@ public class BuildPathManagerTest {
         "Project creation should fail if the POM exists in the target folder");
     final String msg = IMavenConstants.POM_FILE_NAME + " already exists";
     assertTrue(e.getMessage().indexOf(msg) > 0, "Project creation should throw a \"" + msg + "\" exception if the POM exists in the target folder");
-
-    tmp.delete();
   }
 
   @Test
@@ -1053,12 +1049,9 @@ public class BuildPathManagerTest {
 
 
   @Test
-  public void testArchetypeProjectInExternalLocation() throws CoreException, IOException {
+  public void testArchetypeProjectInExternalLocation(@TempDir File tmp) throws CoreException, IOException {
     useSettings("settings2.xml");
     Archetype quickStart = findQuickStartArchetype();
-
-    File tmp = File.createTempFile("m2eclipse", "test");
-    tmp.delete(); //deleting a tmp file so we can use the name for a folder
 
     final String projectName1 = "external-archetype-project-1";
     IProject project1 = createArchetypeProject(projectName1, IPath.fromOSString(tmp.getAbsolutePath()).append(projectName1),
@@ -1073,8 +1066,6 @@ public class BuildPathManagerTest {
         () -> createArchetypeProject(projectName2, IPath.fromOSString(tmp.getAbsolutePath()).append(projectName2),
             quickStart),
         "Project creation should fail if the POM exists in the target folder");
-
-    tmp.delete();
   }
 
   private Archetype findQuickStartArchetype() throws CoreException {

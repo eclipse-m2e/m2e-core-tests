@@ -30,6 +30,7 @@ import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
@@ -72,6 +73,9 @@ public class MavenImplTest {
   MavenImpl maven = (MavenImpl) MavenPlugin.getMaven();
 
   private IMavenConfiguration configuration = MavenPlugin.getMavenConfiguration();
+
+  @AutoClose("stop")
+  private final HttpServer httpServer = new HttpServer();
 
   @Test
   public void testGetMojoParameterValue() throws Exception {
@@ -305,7 +309,6 @@ public class MavenImplTest {
   public void testProxySupport() throws Exception {
     FileHelpers.deleteDirectory(new File("target/localrepo/org/eclipse/m2e/test/mngeclipse-2126"));
 
-    HttpServer httpServer = new HttpServer();
     httpServer.addResources("/", "");
     httpServer.addSecuredRealm("/repositories/*", "auth");
     httpServer.addUser("testuser", "testpass", "auth");
@@ -313,31 +316,25 @@ public class MavenImplTest {
     httpServer.enableRecording(".*mngeclipse-2126.*");
     httpServer.start();
 
-    String origSettings = configuration.getUserSettingsFile();
-    try {
-      File settingsFile = new File("target/settings-mngeclipse-2126.xml");
-      FileHelpers.filterXmlFile(new File("projects/MNGECLIPSE-2126/settings-template.xml"), settingsFile,
-          Collections.singletonMap("@port.http@", Integer.toString(httpServer.getHttpPort())));
-      configuration.setUserSettingsFile(settingsFile.getCanonicalPath());
+    File settingsFile = new File("target/settings-mngeclipse-2126.xml");
+    FileHelpers.filterXmlFile(new File("projects/MNGECLIPSE-2126/settings-template.xml"), settingsFile,
+        Collections.singletonMap("@port.http@", Integer.toString(httpServer.getHttpPort())));
+    configuration.setUserSettingsFile(settingsFile.getCanonicalPath());
 
-      MavenExecutionResult result = readMavenProject(new File("projects/MNGECLIPSE-2126/pom.xml"), true);
+    MavenExecutionResult result = readMavenProject(new File("projects/MNGECLIPSE-2126/pom.xml"), true);
 
-      assertFalse(httpServer.getRecordedRequests().isEmpty());
-      assertFalse(result.hasExceptions(), result.getExceptions().toString());
-      assertTrue(result
-          .getDependencyResolutionResult().getUnresolvedDependencies().isEmpty(), result.getDependencyResolutionResult().getUnresolvedDependencies().toString());
-      assertTrue(result.getDependencyResolutionResult().getCollectionErrors().isEmpty());
-      assertNotNull(result.getProject());
-      assertNotNull(result.getProject().getArtifacts());
-      assertEquals(1, result.getProject().getArtifacts().size(), result.getProject().getArtifacts().toString());
+    assertFalse(httpServer.getRecordedRequests().isEmpty());
+    assertFalse(result.hasExceptions(), result.getExceptions().toString());
+    assertTrue(result
+        .getDependencyResolutionResult().getUnresolvedDependencies().isEmpty(), result.getDependencyResolutionResult().getUnresolvedDependencies().toString());
+    assertTrue(result.getDependencyResolutionResult().getCollectionErrors().isEmpty());
+    assertNotNull(result.getProject());
+    assertNotNull(result.getProject().getArtifacts());
+    assertEquals(1, result.getProject().getArtifacts().size(), result.getProject().getArtifacts().toString());
 
-      MavenExecutionPlan plan = calculateExecutionPlan(result.getProject(), Arrays.asList("verify"), true,
-          monitor);
-      assertEquals(2, plan.getMojoExecutions().size(), plan.getMojoExecutions().toString());
-    } finally {
-      configuration.setUserSettingsFile(origSettings);
-      httpServer.stop();
-    }
+    MavenExecutionPlan plan = calculateExecutionPlan(result.getProject(), Arrays.asList("verify"), true,
+        monitor);
+    assertEquals(2, plan.getMojoExecutions().size(), plan.getMojoExecutions().toString());
   }
 
   // Standard JDK SSL implementation reads javax.net.ssl.keyStore/trustStore system properties once and
@@ -350,7 +347,6 @@ public class MavenImplTest {
   public void DISABLED_testSslWithMutualHandshake() throws Exception {
     FileHelpers.deleteDirectory(new File("target/localrepo/org/eclipse/m2e/its/mngeclipse-2149"));
 
-    HttpServer httpServer = new HttpServer();
     httpServer.setHttpPort(-1);
     httpServer.setHttpsPort(0);
     httpServer.addResources("/", "");
@@ -360,7 +356,6 @@ public class MavenImplTest {
     httpServer.enableRecording(".*mngeclipse-2149.*");
     httpServer.start();
 
-    String origSettings = configuration.getUserSettingsFile();
     Properties props = System.getProperties();
     try {
       System.setProperty("javax.net.ssl.keyStore", new File("resources/ssl/client-store").getAbsolutePath());
@@ -387,8 +382,6 @@ public class MavenImplTest {
       assertEquals(1, result.getProject().getArtifacts().size(), result.getProject().getArtifacts().toString());
     } finally {
       System.setProperties(props);
-      configuration.setUserSettingsFile(origSettings);
-      httpServer.stop();
     }
   }
 
@@ -462,46 +455,39 @@ public class MavenImplTest {
 
   @Test
   public void test366839_userAgent() throws Exception {
-    HttpServer httpServer = new HttpServer();
     httpServer.addResources("/", "");
     httpServer.enableRecording(".*");
     httpServer.start();
 
-    String origSettings = configuration.getUserSettingsFile();
+    File settingsFile = new File("target/settings-366839.xml");
+    FileHelpers.filterXmlFile(new File("projects/366839_user_agent/settings-template.xml"), settingsFile,
+        Collections.singletonMap("@port.http@", Integer.toString(httpServer.getHttpPort())));
+    configuration.setUserSettingsFile(settingsFile.getCanonicalPath());
+
     try {
-      File settingsFile = new File("target/settings-366839.xml");
-      FileHelpers.filterXmlFile(new File("projects/366839_user_agent/settings-template.xml"), settingsFile,
-          Collections.singletonMap("@port.http@", Integer.toString(httpServer.getHttpPort())));
-      configuration.setUserSettingsFile(settingsFile.getCanonicalPath());
-
-      try {
-        FileHelpers.deleteDirectory(new File("target/localrepo/missing"));
-        maven.resolve("missing", "missing", "1", "jar", null, null, monitor);
-      } catch(CoreException ignored) {
-        // we only check http request headers
-      }
-
-      assertFalse(httpServer.getRecordedRequests().isEmpty());
-      for(String httpRequest : httpServer.getRecordedRequests()) {
-        String uri = httpRequest.split(" ")[1];
-        assertEquals(MavenPluginActivator.getUserAgent(), httpServer.getRecordedHeaders(uri).get("User-Agent"));
-      }
-
-      httpServer.resetRecording();
-
       FileHelpers.deleteDirectory(new File("target/localrepo/missing"));
-      readMavenProject(new File("projects/366839_user_agent/pom.xml"), false);
-
-      assertFalse(httpServer.getRecordedRequests().isEmpty());
-      for(String httpRequest : httpServer.getRecordedRequests()) {
-        String uri = httpRequest.split(" ")[1];
-        assertEquals(MavenPluginActivator.getUserAgent(), httpServer.getRecordedHeaders(uri).get("User-Agent"));
-      }
-
-    } finally {
-      configuration.setUserSettingsFile(origSettings);
-      httpServer.stop();
+      maven.resolve("missing", "missing", "1", "jar", null, null, monitor);
+    } catch(CoreException ignored) {
+      // we only check http request headers
     }
+
+    assertFalse(httpServer.getRecordedRequests().isEmpty());
+    for(String httpRequest : httpServer.getRecordedRequests()) {
+      String uri = httpRequest.split(" ")[1];
+      assertEquals(MavenPluginActivator.getUserAgent(), httpServer.getRecordedHeaders(uri).get("User-Agent"));
+    }
+
+    httpServer.resetRecording();
+
+    FileHelpers.deleteDirectory(new File("target/localrepo/missing"));
+    readMavenProject(new File("projects/366839_user_agent/pom.xml"), false);
+
+    assertFalse(httpServer.getRecordedRequests().isEmpty());
+    for(String httpRequest : httpServer.getRecordedRequests()) {
+      String uri = httpRequest.split(" ")[1];
+      assertEquals(MavenPluginActivator.getUserAgent(), httpServer.getRecordedHeaders(uri).get("User-Agent"));
+    }
+
   }
 
   private MavenExecutionResult readMavenProject(final File pomFile, final boolean resolveDependencies)

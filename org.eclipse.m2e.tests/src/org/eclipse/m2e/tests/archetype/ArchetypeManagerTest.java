@@ -23,6 +23,7 @@ import java.net.URL;
 import java.util.Collection;
 import java.util.List;
 
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.osgi.framework.Bundle;
@@ -56,6 +57,9 @@ public class ArchetypeManagerTest {
   private static final String ARCHETYPE_REPOS_SETTINGS = "src/org/eclipse/m2e/tests/archetype/settings_archetypes.xml";
 
   private ArchetypePlugin archetypeManager;
+
+  @AutoClose("stop")
+  private final HttpServer httpServer = new HttpServer();
 
   @BeforeEach
   public void setUp() throws Exception {
@@ -225,18 +229,13 @@ public class ArchetypeManagerTest {
 
   @Test
   public void testAddRemoteCatalog() throws Exception {
-    HttpServer httpServer = new HttpServer();
     httpServer.addResources("/", "");
     httpServer.start();
-    try {
-      final RemoteCatalogFactory factory = M2EUIPluginActivator.getDefault().getArchetypePlugin()
-          .newRemoteCatalogFactory(httpServer.getHttpUrl() + "/archetype-catalog.xml",
-          null, true, true);
-      ArchetypeCatalog catalog = factory.getArchetypeCatalog();
-      assertEquals(2, catalog.getArchetypes().size());
-    } finally {
-      httpServer.stop();
-    }
+    final RemoteCatalogFactory factory = M2EUIPluginActivator.getDefault().getArchetypePlugin()
+        .newRemoteCatalogFactory(httpServer.getHttpUrl() + "/archetype-catalog.xml",
+        null, true, true);
+    ArchetypeCatalog catalog = factory.getArchetypeCatalog();
+    assertEquals(2, catalog.getArchetypes().size());
   }
 
   @Test
@@ -278,7 +277,6 @@ public class ArchetypeManagerTest {
   @Test
   public void testRepositoryUrlFromRemoteArchetypeCatalogs() throws Exception {
 
-    HttpServer httpServer = new HttpServer();
     httpServer.addResources("/", "");
     httpServer.start();
     String url = httpServer.getHttpUrl() + "/archetype-catalog.xml";
@@ -298,7 +296,6 @@ public class ArchetypeManagerTest {
       assertEquals(httpServer.getHttpUrl(), someArchetype.getRepository());
 
     } finally {
-      httpServer.stop();
       archetypeManager.removeArchetypeCatalogFactory(url);
     }
   }
