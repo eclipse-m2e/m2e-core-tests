@@ -488,36 +488,45 @@ public class ProjectConfigurationManagerTest {
 
   @Test
   public void test397251_forcePluginResolutionUpdate() throws Exception {
-    FileUtils.deleteDirectory(new File("target/397251localrepo"));
+    // The test resolves the plugins into its own local repository. Finding them in the build's local repository
+    // (maven.repo.local.tail) would hide the failed download
+    String localRepoTail = System.clearProperty("maven.repo.local.tail");
+    try {
+      FileUtils.deleteDirectory(new File("target/397251localrepo"));
 
-    MojoExecutionKey key = new MojoExecutionKey("org.apache.maven.plugins", "maven-compiler-plugin", "2.0.2",
-        "compile", "compile", "default-compile");
+      MojoExecutionKey key = new MojoExecutionKey("org.apache.maven.plugins", "maven-compiler-plugin", "3.15.0",
+          "compile", "compile", "default-compile");
 
-    mavenConfiguration.setUserSettingsFile("projects/397251_forcePluginResolutionUpdate/settings.xml");
-    waitForJobsToComplete();
+      mavenConfiguration.setUserSettingsFile("projects/397251_forcePluginResolutionUpdate/settings.xml");
+      waitForJobsToComplete();
 
-    injectRedirectingWagons();
-    FilexWagon.setRequestFailPattern("org/apache/maven/plugins/maven-resources-plugin/.*");
-    HttxWagon.setRequestFailPattern("org/apache/maven/plugins/maven-resources-plugin/.*");
+      injectRedirectingWagons();
+      FilexWagon.setRequestFailPattern("org/apache/maven/plugins/maven-resources-plugin/.*");
+      HttxWagon.setRequestFailPattern("org/apache/maven/plugins/maven-resources-plugin/.*");
 
-    assertThrows(CoreException.class, () -> importProject("projects/397251_forcePluginResolutionUpdate/pom.xml"));
-    waitForJobsToComplete();
+      assertThrows(CoreException.class, () -> importProject("projects/397251_forcePluginResolutionUpdate/pom.xml"));
+      waitForJobsToComplete();
 
-    IProject project = ResourcesPlugin.getWorkspace().getRoot().getProject("397251_forcePluginResolutionUpdate");
+      IProject project = ResourcesPlugin.getWorkspace().getRoot().getProject("397251_forcePluginResolutionUpdate");
 
-    IMavenProjectFacade facade = MavenPlugin.getMavenProjectRegistry().create(project, monitor);
-    Map<MojoExecutionKey, List<IPluginExecutionMetadata>> mapping = facade.getMojoExecutionMapping();
-//    assertTrue(mapping.get(key).isEmpty());
+      IMavenProjectFacade facade = MavenPlugin.getMavenProjectRegistry().create(project, monitor);
+      Map<MojoExecutionKey, List<IPluginExecutionMetadata>> mapping = facade.getMojoExecutionMapping();
+  //    assertTrue(mapping.get(key).isEmpty());
 
-    FilexWagon.setRequestFailPattern(null);
-    HttxWagon.setRequestFailPattern(null);
+      FilexWagon.setRequestFailPattern(null);
+      HttxWagon.setRequestFailPattern(null);
 
-    MavenUpdateRequest request = new MavenUpdateRequest(false, true);
-    request.addPomFile(project);
-    MavenPlugin.getProjectConfigurationManager().updateProjectConfiguration(request, monitor);
-    facade = MavenPlugin.getMavenProjectRegistry().create(project, monitor);
-    mapping = facade.getMojoExecutionMapping();
-    assertFalse(mapping.get(key).isEmpty());
+      MavenUpdateRequest request = new MavenUpdateRequest(false, true);
+      request.addPomFile(project);
+      MavenPlugin.getProjectConfigurationManager().updateProjectConfiguration(request, monitor);
+      facade = MavenPlugin.getMavenProjectRegistry().create(project, monitor);
+      mapping = facade.getMojoExecutionMapping();
+      assertFalse(mapping.get(key).isEmpty());
+    } finally {
+      if(localRepoTail != null) {
+        System.setProperty("maven.repo.local.tail", localRepoTail);
+      }
+    }
   }
 
   @Test
