@@ -19,11 +19,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 
 import org.eclipse.core.runtime.CoreException;
@@ -41,66 +45,62 @@ import org.eclipse.m2e.tests.common.MavenProjectTest;
 @MavenProjectTest
 public class MavenRuntimeClasspathProviderTest {
 
-  @Test
-  public void testAddJUnit5DependenciesAggregator() throws Exception {
-    runAddJunit5DepsTest("551298_add_junit5_deps_aggregator", //
-        "junit-jupiter-5.4.2.jar", //
-        "junit-jupiter-api-5.4.2.jar", //
-        "apiguardian-api-1.0.0.jar", //
-        "opentest4j-1.1.1.jar", //
-        "junit-platform-commons-1.4.2.jar", //
-        "junit-jupiter-params-5.4.2.jar", //
-        "junit-jupiter-engine-5.4.2.jar", //
-        "junit-platform-engine-1.4.2.jar", //
-        "junit-platform-launcher-1.4.2.jar" //
-    );
+  static Stream<Arguments> junit5Dependencies() {
+    return Stream.of(//
+        Arguments.of("551298_add_junit5_deps_aggregator", List.of(//
+            "junit-jupiter-5.4.2.jar", //
+            "junit-jupiter-api-5.4.2.jar", //
+            "apiguardian-api-1.0.0.jar", //
+            "opentest4j-1.1.1.jar", //
+            "junit-platform-commons-1.4.2.jar", //
+            "junit-jupiter-params-5.4.2.jar", //
+            "junit-jupiter-engine-5.4.2.jar", //
+            "junit-platform-engine-1.4.2.jar", //
+            "junit-platform-launcher-1.4.2.jar")),
+        Arguments.of("551298_add_junit5_deps_apionly", List.of(//
+            "junit-jupiter-api-5.4.2.jar", //
+            "apiguardian-api-1.0.0.jar", //
+            "opentest4j-1.1.1.jar", //
+            "junit-platform-commons-1.4.2.jar", //
+            "junit-platform-launcher-1.4.2.jar", //
+            "junit-platform-engine-1.4.2.jar", //
+            "junit-jupiter-engine-5.4.2.jar")),
+        Arguments.of("551298_add_junit5_deps_apionly_disabled", List.of(//
+            "junit-jupiter-api-5.4.2.jar", //
+            "apiguardian-api-1.0.0.jar", //
+            "opentest4j-1.1.1.jar", //
+            "junit-platform-commons-1.4.2.jar")),
+        Arguments.of("551298_add_junit5_deps_withengine", List.of(//
+            "junit-jupiter-engine-5.4.2.jar", //
+            "apiguardian-api-1.0.0.jar", //
+            "junit-platform-engine-1.4.2.jar", //
+            "opentest4j-1.1.1.jar", //
+            "junit-platform-commons-1.4.2.jar", //
+            "junit-jupiter-api-5.4.2.jar", //
+            "junit-platform-launcher-1.4.2.jar")),
+        Arguments.of("551298_add_junit5_deps_withlauncher", List.of(//
+            "junit-platform-launcher-1.4.2.jar", //
+            "apiguardian-api-1.0.0.jar", //
+            "junit-platform-engine-1.4.2.jar", //
+            "junit-jupiter-api-5.4.2.jar", //
+            "opentest4j-1.1.1.jar", //
+            "junit-platform-commons-1.4.2.jar", //
+            "junit-jupiter-engine-5.4.2.jar")));
   }
 
-  @Test
-  public void testAddJUnit5DependenciesAPIOnly() throws Exception {
-    runAddJunit5DepsTest("551298_add_junit5_deps_apionly", //
-        "junit-jupiter-api-5.4.2.jar", //
-        "apiguardian-api-1.0.0.jar", //
-        "opentest4j-1.1.1.jar", //
-        "junit-platform-commons-1.4.2.jar", //
-        "junit-platform-launcher-1.4.2.jar", //
-        "junit-platform-engine-1.4.2.jar", //
-        "junit-jupiter-engine-5.4.2.jar");
-  }
-
-  @Test
-  public void testAddJUnit5DependenciesAPIOnlyDisabled() throws Exception {
-    runAddJunit5DepsTest("551298_add_junit5_deps_apionly_disabled", //
-        "junit-jupiter-api-5.4.2.jar", //
-        "apiguardian-api-1.0.0.jar", //
-        "opentest4j-1.1.1.jar", //
-        "junit-platform-commons-1.4.2.jar");
-  }
-
-  @Test
-  public void testAddJUnit5DependenciesWithEngine() throws Exception {
-    runAddJunit5DepsTest("551298_add_junit5_deps_withengine", //
-        "junit-jupiter-engine-5.4.2.jar",
-        "apiguardian-api-1.0.0.jar", //
-        "junit-platform-engine-1.4.2.jar", //
-        "opentest4j-1.1.1.jar", //
-        "junit-platform-commons-1.4.2.jar", //
-        "junit-jupiter-api-5.4.2.jar", //
-        "junit-platform-launcher-1.4.2.jar" //
-    );
-  }
-
-  @Test
-  public void testAddJUnit5DependenciesWithLauncher() throws Exception {
-    runAddJunit5DepsTest("551298_add_junit5_deps_withlauncher", //
-        "junit-platform-launcher-1.4.2.jar", //
-        "apiguardian-api-1.0.0.jar", //
-        "junit-platform-engine-1.4.2.jar", //
-        "junit-jupiter-api-5.4.2.jar", //
-        "opentest4j-1.1.1.jar", //
-        "junit-platform-commons-1.4.2.jar", //
-        "junit-jupiter-engine-5.4.2.jar" //
-    );
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("junit5Dependencies")
+  public void testAddJUnit5Dependencies(String projectName, List<String> expectedJars) throws Exception {
+    importProject("projects/" + projectName + "/pom.xml");
+    ILaunchConfiguration configuration = getLaunchConfiguration("projects/" + projectName,
+        MavenRuntimeClasspathProvider.JDT_JUNIT_TEST);
+    configuration.getAttributes().put("org.eclipse.jdt.junit.TEST_KIND", "org.eclipse.jdt.junit.loader.junit5");
+    configuration.getAttributes().put(IJavaLaunchConfigurationConstants.ATTR_PROJECT_NAME, projectName);
+    MavenRuntimeClasspathProvider mavenRuntimeClasspathProvider = new MavenRuntimeClasspathProvider();
+    IRuntimeClasspathEntry[] unresolved = mavenRuntimeClasspathProvider.computeUnresolvedClasspath(configuration);
+    IRuntimeClasspathEntry[] resolveClasspath = mavenRuntimeClasspathProvider.resolveClasspath(unresolved,
+        configuration);
+    assertResolveClasspathEndsWithJars(resolveClasspath, expectedJars);
   }
 
   @Test
@@ -160,24 +160,7 @@ public class MavenRuntimeClasspathProviderTest {
     }
   }
 
-  private void runAddJunit5DepsTest(String projectName, String... expectedJars) throws IOException, CoreException {
-    importProject("projects/" + projectName + "/pom.xml");
-    ILaunchConfiguration configuration = getLaunchConfiguration("projects/" + projectName,
-        MavenRuntimeClasspathProvider.JDT_JUNIT_TEST);
-    configuration.getAttributes().put("org.eclipse.jdt.junit.TEST_KIND", "org.eclipse.jdt.junit.loader.junit5");
-    configuration.getAttributes().put(IJavaLaunchConfigurationConstants.ATTR_PROJECT_NAME, projectName);
-    MavenRuntimeClasspathProvider mavenRuntimeClasspathProvider = new MavenRuntimeClasspathProvider();
-    IRuntimeClasspathEntry[] unresolved = mavenRuntimeClasspathProvider.computeUnresolvedClasspath(configuration);
-    IRuntimeClasspathEntry[] resolveClasspath = mavenRuntimeClasspathProvider.resolveClasspath(unresolved,
-        configuration);
-    assertResolveClasspathEndsWithJars(resolveClasspath, expectedJars);
-  }
-
-  /**
-   * @param resolveClasspath
-   * @param jars
-   */
-  private void assertResolveClasspathEndsWithJars(IRuntimeClasspathEntry[] resolveClasspath, String... jars) {
+  private void assertResolveClasspathEndsWithJars(IRuntimeClasspathEntry[] resolveClasspath, List<String> jars) {
     int i;
     // start looking after classes directory;
     for(i = resolveClasspath.length; i > 0; i-- ) {
@@ -185,12 +168,12 @@ public class MavenRuntimeClasspathProviderTest {
         break;
       }
     }
-    for(int j = 0; j < Math.min(jars.length, resolveClasspath.length - i); j++ ) {
+    for(int j = 0; j < Math.min(jars.size(), resolveClasspath.length - i); j++ ) {
       String location = resolveClasspath[j + i].getLocation();
-      String jar = jars[j];
+      String jar = jars.get(j);
       assertTrue(location.endsWith(jar), "got " + location + " but expected something ending with " + jar);
     }
-    assertEquals(jars.length, resolveClasspath.length - i);
+    assertEquals(jars.size(), resolveClasspath.length - i);
   }
 
   private ILaunchConfiguration getLaunchConfiguration(String pomDirectory, String type) throws CoreException {

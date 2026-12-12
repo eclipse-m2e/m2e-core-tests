@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.resources.IProject;
@@ -29,26 +31,37 @@ import org.eclipse.m2e.tests.configurators.TestLifecycleMapping;
 @RequireMavenExecutionContext
 public class LifecycleMappingMetadataPrioritiesTest {
 
-  // Tests lifecycle mapping declared in default lifecycle mapping metadata
-  @Test
-  public void testDefaultMetadataSource() throws Exception {
+  /**
+   * Tests which lifecycle mapping wins, by checking the error marker for the mapping id it declares:
+   * <ul>
+   * <li>testDefaultMetadataSource: declared in the default lifecycle mapping metadata</li>
+   * <li>testReferencedFromPom: a metadata source referenced from the pom has priority over an eclipse extension</li>
+   * <li>testEmbeddedInPom: a mapping embedded in the pom has priority over a metadata source referenced from the
+   * pom</li>
+   * </ul>
+   */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({ //
+      "testDefaultMetadataSource, missing default lifecycle mapping id for test-packaging-empty", //
+      "testReferencedFromPom, no such lifecycle mapping for test-packaging-for-eclipse-extension - referenced from pom", //
+      "testEmbeddedInPom, no such lifecycle mapping for test-packaging-for-eclipse-extension - embedded in pom"})
+  public void testMissingLifecycleMapping(String projectFolder, String lifecycleMappingId) throws Exception {
     LifecycleMappingMetadataSource defaultMetadata = loadLifecycleMappingMetadataSource("projects/lifecyclemapping/lifecycleMappingMetadata/LifecycleMappingMetadataPrioritiesTest/defaultMetadata.xml");
     LifecycleMappingFactory.setDefaultLifecycleMappingMetadataSource(defaultMetadata);
 
     IMavenProjectFacade facade = importMavenProject(
         "projects/lifecyclemapping/lifecycleMappingMetadata/LifecycleMappingMetadataPrioritiesTest",
-        "testDefaultMetadataSource/pom.xml");
+        projectFolder + "/pom.xml");
     assertNotNull(facade, "Expected not null MavenProjectFacade");
     IProject project = facade.getProject();
     List<IMarker> errorMarkers = WorkspaceHelpers.findErrorMarkers(project);
     assertNotNull(errorMarkers);
     assertEquals(1, errorMarkers.size(), WorkspaceHelpers.toString(errorMarkers));
 
-    String expectedErrorMessage = "Lifecycle mapping \"missing default lifecycle mapping id for test-packaging-empty\" is not available. To enable full functionality, install the lifecycle mapping and run Maven->Update Project Configuration.";
+    String expectedErrorMessage = "Lifecycle mapping \"" + lifecycleMappingId + "\" is not available. To enable full functionality, install the lifecycle mapping and run Maven->Update Project Configuration.";
     IMarker marker = WorkspaceHelpers.assertErrorMarker(IMavenConstants.MARKER_LIFECYCLEMAPPING_ID,
         expectedErrorMessage, 7 /*lineNumber*/, project);
-    WorkspaceHelpers.assertLifecycleIdErrorMarkerAttributes(marker,
-        "missing default lifecycle mapping id for test-packaging-empty");
+    WorkspaceHelpers.assertLifecycleIdErrorMarkerAttributes(marker, lifecycleMappingId);
   }
 
   // Tests that a lifecycle mapping declared in an eclipse extension has priority over default lifecycle mapping metadata
@@ -67,50 +80,6 @@ public class LifecycleMappingMetadataPrioritiesTest {
     ILifecycleMapping lifecycleMapping = LifecycleMappingFactory.getLifecycleMapping(facade);
     assertNotNull(lifecycleMapping);
     assertInstanceOf(TestLifecycleMapping.class, lifecycleMapping, lifecycleMapping.getClass().getCanonicalName());
-  }
-
-  // Tests that a lifecycle mapping declared in a metadata source referenced from pom has priority over eclipse extension
-  @Test
-  public void testReferencedFromPom() throws Exception {
-    LifecycleMappingMetadataSource defaultMetadata = loadLifecycleMappingMetadataSource("projects/lifecyclemapping/lifecycleMappingMetadata/LifecycleMappingMetadataPrioritiesTest/defaultMetadata.xml");
-    LifecycleMappingFactory.setDefaultLifecycleMappingMetadataSource(defaultMetadata);
-
-    IMavenProjectFacade facade = importMavenProject(
-        "projects/lifecyclemapping/lifecycleMappingMetadata/LifecycleMappingMetadataPrioritiesTest",
-        "testReferencedFromPom/pom.xml");
-    assertNotNull(facade, "Expected not null MavenProjectFacade");
-    IProject project = facade.getProject();
-    List<IMarker> errorMarkers = WorkspaceHelpers.findErrorMarkers(project);
-    assertNotNull(errorMarkers);
-    assertEquals(1, errorMarkers.size(), WorkspaceHelpers.toString(errorMarkers));
-
-    String expectedErrorMessage = "Lifecycle mapping \"no such lifecycle mapping for test-packaging-for-eclipse-extension - referenced from pom\" is not available. To enable full functionality, install the lifecycle mapping and run Maven->Update Project Configuration.";
-    IMarker marker = WorkspaceHelpers.assertErrorMarker(IMavenConstants.MARKER_LIFECYCLEMAPPING_ID,
-        expectedErrorMessage, 7 /*lineNumber*/, project);
-    WorkspaceHelpers.assertLifecycleIdErrorMarkerAttributes(marker,
-        "no such lifecycle mapping for test-packaging-for-eclipse-extension - referenced from pom");
-  }
-
-  // Tests that a lifecycle mapping embedded in pom has priority over lifecycle mapping declared in a metadata source referenced from pom
-  @Test
-  public void testEmbeddedInPom() throws Exception {
-    LifecycleMappingMetadataSource defaultMetadata = loadLifecycleMappingMetadataSource("projects/lifecyclemapping/lifecycleMappingMetadata/LifecycleMappingMetadataPrioritiesTest/defaultMetadata.xml");
-    LifecycleMappingFactory.setDefaultLifecycleMappingMetadataSource(defaultMetadata);
-
-    IMavenProjectFacade facade = importMavenProject(
-        "projects/lifecyclemapping/lifecycleMappingMetadata/LifecycleMappingMetadataPrioritiesTest",
-        "testEmbeddedInPom/pom.xml");
-    assertNotNull(facade, "Expected not null MavenProjectFacade");
-    IProject project = facade.getProject();
-    List<IMarker> errorMarkers = WorkspaceHelpers.findErrorMarkers(project);
-    assertNotNull(errorMarkers);
-    assertEquals(1, errorMarkers.size(), WorkspaceHelpers.toString(errorMarkers));
-
-    String expectedErrorMessage = "Lifecycle mapping \"no such lifecycle mapping for test-packaging-for-eclipse-extension - embedded in pom\" is not available. To enable full functionality, install the lifecycle mapping and run Maven->Update Project Configuration.";
-    IMarker marker = WorkspaceHelpers.assertErrorMarker(IMavenConstants.MARKER_LIFECYCLEMAPPING_ID,
-        expectedErrorMessage, 7 /*lineNumber*/, project);
-    WorkspaceHelpers.assertLifecycleIdErrorMarkerAttributes(marker,
-        "no such lifecycle mapping for test-packaging-for-eclipse-extension - embedded in pom");
   }
 
   @Test
