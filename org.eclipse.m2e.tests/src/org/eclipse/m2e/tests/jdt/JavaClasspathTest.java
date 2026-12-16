@@ -434,15 +434,19 @@ public class JavaClasspathTest {
 
     IClasspathEntry[] classpathEntries = BuildPathManager.getMaven2ClasspathContainer(javaProject)
         .getClasspathEntries();
-    assertEquals(2, classpathEntries.length, "" + Arrays.asList(classpathEntries));
+    assertEquals(3, classpathEntries.length, "" + Arrays.asList(classpathEntries));
     //project dependency
     assertEquals("jar-dependencies", classpathEntries[0].getPath().lastSegment());
     assertNotTest(classpathEntries[0]);
     assertExportsTests(classpathEntries[0]);
 
-    //transitive dependency
-    assertEquals("commons-io-2.17.0.jar", classpathEntries[1].getPath().lastSegment());
+    //test classes of the project, as it is a test-jar dependency in compile scope (visible to main code)
+    assertEquals("test-classes", classpathEntries[1].getPath().lastSegment());
     assertNotTest(classpathEntries[1]);
+
+    //transitive dependency
+    assertEquals("commons-io-2.17.0.jar", classpathEntries[2].getPath().lastSegment());
+    assertNotTest(classpathEntries[2]);
   }
 
   @Test
